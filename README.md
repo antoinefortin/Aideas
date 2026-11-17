@@ -20,6 +20,7 @@ A place where I just put code of stuff I made with AI
   - [Footfall](threejs-environment-experiments/footfall/) — vertex-displaced footprints in snow, sand or mud; scoops, packs and throws snowballs. [▶ Run it](https://antoinefortin.github.io/Aideas/threejs-environment-experiments/footfall/)
   - [Wake](threejs-environment-experiments/wake/) — wading through GPU-simulated water (bow wave, wake, stones, rain) with 12 water presets. [▶ Run it](https://antoinefortin.github.io/Aideas/threejs-environment-experiments/wake/)
   - [Splinter](threejs-environment-experiments/splinter/) — hyper-real PBR pump shotgun firing at a pine board: see-through pellet holes with end grain and exit tear-out, 3 ammo types. [▶ Run it](https://antoinefortin.github.io/Aideas/threejs-environment-experiments/splinter/)
+  - [Bille](threejs-environment-experiments/bille/) — 3D marble platformer, fully procedural: endless seeded levels with moving, crumbling and spinning platforms. [▶ Play](https://antoinefortin.github.io/Aideas/threejs-environment-experiments/bille/)
 
 ### Tools & Utilities
 

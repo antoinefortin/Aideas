@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Bille</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet" />
+    <style>
+      :root { --ink: #14161c; --muted: #5a6170; --glass: rgba(255, 255, 255, 0.72); }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe0ee; user-select: none; -webkit-user-select: none; }
+      body { font-family: Inter, system-ui, -apple-system, sans-serif; color: var(--ink); }
+      #app, canvas { display: block; width: 100%; height: 100%; }
+      canvas { touch-action: none; }
+
+      .glass { background: var(--glass); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3);
+        box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 10px 34px rgba(15, 20, 35, 0.18); }
+
+      .hud { position: fixed; top: 14px; padding: 10px 14px; border-radius: 12px; pointer-events: none; }
+      .hud.left { left: 14px; }
+      .hud.right { right: 14px; display: flex; gap: 16px; align-items: center; }
+      #hudLevel { font-weight: 800; font-size: 16px; letter-spacing: .01em; }
+      #hudTheme { font-size: 12px; color: var(--muted); margin-top: 2px; }
+      .stat { display: flex; flex-direction: column; align-items: flex-end; }
+      .stat b { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+      .stat span { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+      #pauseBtn { pointer-events: auto; border: 0; background: rgba(0,0,0,.07); border-radius: 8px; width: 32px; height: 32px; font: 600 14px Inter, sans-serif; cursor: pointer; color: var(--ink); }
+
+      #toast { position: fixed; left: 50%; top: 22%; transform: translate(-50%, 10px); padding: 10px 18px; border-radius: 999px;
+        font-weight: 700; font-size: 15px; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; }
+      #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+      #fade { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .25s; }
+      body.fading #fade { opacity: .85; }
+
+      .overlay { position: fixed; inset: 0; display: none; place-items: center; background: rgba(10, 14, 28, 0.28); padding: 16px; }
+      .overlay.open { display: grid; }
+      .card { width: min(440px, 100%); padding: 26px 24px 22px; border-radius: 18px; text-align: center; }
+      .card h1 { margin: 0; font-size: 46px; font-weight: 800; letter-spacing: -.02em; }
+      .card h1 .dot { display: inline-block; width: .62em; height: .62em; border-radius: 50%; margin-left: 4px; vertical-align: .02em;
+        background: radial-gradient(circle at 35% 30%, #fff 0 12%, #ffd166 20%, #e85d04 75%); box-shadow: 0 6px 14px rgba(232, 93, 4, .4); }
+      .card h2 { margin: 0 0 14px; font-size: 22px; font-weight: 800; }
+      .card p { margin: 10px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+      .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 18px auto 4px; text-align: left; font-size: 13.5px; width: fit-content; }
+      .keys kbd { font: 600 11.5px Inter, sans-serif; padding: 2px 6px; border-radius: 5px; background: rgba(0,0,0,.08); }
+      .btns { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
+      .btns .row { display: flex; gap: 8px; }
+      .btns .row button { flex: 1; }
+      button.big { border: 0; border-radius: 12px; padding: 12px 16px; font: 700 15px Inter, sans-serif; cursor: pointer; background: rgba(0,0,0,.07); color: var(--ink); }
+      button.big.primary { background: #14161c; color: #fff; }
+      button.big:disabled { opacity: .35; cursor: default; }
+      button.big:not(:disabled):hover { filter: brightness(1.08); }
+      #doneStats { display: flex; justify-content: center; gap: 22px; margin: 6px 0 2px; }
+      #doneStats div { display: flex; flex-direction: column; }
+      #doneStats b { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+      #doneStats span { font-size: 12px; color: var(--muted); }
+
+      .touch { display: none; }
+      @media (pointer: coarse) {
+        .touch { display: block; }
+        #stick { position: fixed; left: 22px; bottom: 26px; width: 128px; height: 128px; border-radius: 50%; background: rgba(255,255,255,.28);
+          border: 2px solid rgba(255,255,255,.6); touch-action: none; }
+        #knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: rgba(255,255,255,.85); }
+        #jumpBtn { position: fixed; right: 26px; bottom: 34px; width: 92px; height: 92px; border-radius: 50%; border: 0; background: rgba(255,255,255,.8);
+          font: 800 15px Inter, sans-serif; color: var(--ink); touch-action: none; }
+        body.menu .touch { display: none; }
+      }
+      @media (max-width: 640px) { .hud.right { gap: 10px; } #hudTheme { display: none; } .card h1 { font-size: 38px; } }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body class="menu">
+    <div id="app"></div>
+    <div id="fade"></div>
+
+    <div class="hud left glass">
+      <div id="hudLevel">Niveau 1</div>
+      <div id="hudTheme">—</div>
+    </div>
+    <div class="hud right glass">
+      <div class="stat"><b id="hudTime">0:00.00</b><span>temps</span></div>
+      <div class="stat"><b id="hudGems">0/0</b><span>gemmes</span></div>
+      <div class="stat"><b id="hudFalls">0</b><span>chutes</span></div>
+      <button id="pauseBtn" aria-label="Pause">II</button>
+    </div>
+    <div id="toast" class="glass"></div>
+
+    <div class="touch"><div id="stick"><div id="knob"></div></div><button id="jumpBtn">Saut</button></div>
+
+    <div id="title" class="overlay open">
+      <div class="card glass">
+        <h1>Bille<span class="dot"></span></h1>
+        <p>Fais rouler la bille jusqu'au portail. Chaque niveau est généré à partir d'une graine — plateformes, pièges, ciel et couleurs.</p>
+        <div class="keys">
+          <kbd>WASD · ZQSD · ↑↓←→</kbd><span>rouler (relatif à la caméra)</span>
+          <kbd>Espace</kbd><span>sauter (maintenir = plus haut)</span>
+          <kbd>Glisser la souris</kbd><span>tourner la caméra · molette = zoom</span>
+          <kbd>R</kbd><span>revenir au dernier point de contrôle</span>
+          <kbd>Échap · P</kbd><span>pause, niveaux, graine aléatoire</span>
+        </div>
+        <div class="btns"><button id="playBtn" class="big primary">Jouer</button></div>
+        <p style="font-size:12px">Manette et écran tactile aussi.</p>
+      </div>
+    </div>
+
+    <div id="pause" class="overlay">
+      <div class="card glass">
+        <h2>Pause</h2>
+        <div class="btns">
+          <button id="resumeBtn" class="big primary">Reprendre</button>
+          <button id="restartBtn" class="big">Recommencer le niveau</button>
+          <div class="row"><button id="prevLevel" class="big">← Niveau précédent</button><button id="nextLevel" class="big">Niveau suivant →</button></div>
+          <button id="randomBtn" class="big">Graine aléatoire (N)</button>
+          <button id="soundBtn" class="big">Son : activé</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="done" class="overlay">
+      <div class="card glass">
+        <h2 id="doneTitle">Niveau terminé !</h2>
+        <div id="doneStats"></div>
+        <div class="btns">
+          <button id="nextBtn" class="big primary">Niveau suivant (Entrée)</button>
+          <button id="replayBtn" class="big">Rejouer</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
