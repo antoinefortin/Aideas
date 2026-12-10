@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Montréal transit map</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#162d37;background:#f6f8f5;font:15px system-ui,sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh}header{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:14px 22px;border-bottom:1px solid #bbc9c7}h1{font-size:21px;letter-spacing:-.04em;margin:0 auto 0 0}button,select,input{font:inherit;color:inherit;border:1px solid #a9bab7;border-radius:6px;padding:6px;background:white}button,select,summary{cursor:pointer}button:hover{background:#e2f3ed}main{flex:1;position:relative;min-height:150px}#map{position:absolute;inset:0;background:#e5eae5}footer{padding:9px 18px;font-size:13px;line-height:1.6}footer a,details a{color:#146554}details{background:white;border-bottom:1px solid #bdcbc7;padding:6px 22px;font-size:13px}details p{margin:7px 0;max-width:700px}label{white-space:nowrap}#status{font-weight:650}#tileWarning{color:#943d20}.pin{display:flex!important;align-items:center;justify-content:center;color:white;background:#11664f;font:bold 12px system-ui;border:2px solid white;border-radius:7px;box-shadow:0 1px 4px #20352a80}.pin.rail{background:#653a90}.pin.est{color:#154f42;background:#effff8;border:2px dashed #267c66}.pin.rail.est{background:#f7f0ff;color:#582c7e;border-color:#8654aa}.leaflet-popup-content{font:14px/1.55 system-ui;white-space:pre-line}.leaflet-control-attribution{font-size:10px}@media(max-width:650px){header{gap:8px;padding:9px 12px}h1{width:100%;font-size:19px}footer,details{padding-left:12px}header select,header button{font-size:13px}}
+
+.pin.bus{gap:5px;padding:0 7px 0 5px;border-radius:10px;background:linear-gradient(155deg,#11836d,#064f47);color:#fff;box-shadow:0 2px 6px #133c3755;letter-spacing:.01em}
+.pin.bus.est{background:#f5fffa;color:#075447;border:2px dashed #08735c}
+.bus-face{width:18px;height:20px;display:inline-block;background:currentColor;border-radius:5px 5px 4px 4px;position:relative;flex:none}
+.bus-face:before{content:"";position:absolute;inset:5px 3px auto;height:7px;background:#93e3d7;border-radius:2px;border-top:1px solid #376b62}
+.bus-face:after{content:"";position:absolute;left:3px;bottom:3px;width:3px;height:3px;border-radius:50%;background:#ffce70;box-shadow:9px 0 #ffce70,0 5px #264841,9px 5px #264841}
+.pin.bus.on{outline:3px solid #ffa737;outline-offset:2px}.pin span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#board{position:absolute;z-index:900;top:12px;right:12px;width:min(345px,calc(100% - 66px));max-height:calc(100% - 24px);overflow:auto;border-radius:14px;border:1px solid #bacbc5;background:#fbfdfb;box-shadow:0 6px 26px #183e3738;padding:15px}
+#board h2{font-size:18px;margin:0}#board p{margin:7px 0;font-size:13px;color:#415954;white-space:pre-line}#board button{font-size:13px}#closeBoard{float:right}
+#board ul{padding:0;margin:8px 0 0;list-style:none}#board li{padding:7px 0;display:flex;justify-content:space-between;gap:8px;border-top:1px solid #dce5df;font-size:14px}#board li strong{white-space:nowrap;color:#075447}#board small{display:block;color:#526962}
+.stop-sign{filter:drop-shadow(0 1px 2px #18352b70)}
+.stop-sign::before{content:"";position:absolute;bottom:0;left:11px;width:4px;height:15px;background:#35474b;border-radius:2px}
+.stop-sign::after{content:"🚌";display:grid;place-items:center;position:absolute;inset:0 0 auto;height:23px;background:#ffbf50;border:2px solid white;border-radius:6px;box-shadow:inset 0 0 0 1px #825318;font:16px/1 system-ui}
+.stop-sign:focus-visible{outline:3px solid #164d95;outline-offset:3px}
+</style></head>
+<body><header><h1>Montréal transit map</h1><select id="mode" aria-label="Vehicle type"><option value="all">Bus + rail</option><option value="bus">Bus only</option><option value="rail">Rail only</option></select><button id="home">Downtown</button><button id="pause">Pause</button></header>
+<details><summary>Position source</summary>
+<p>Trip estimates follow the route between stops using Transitous departure and arrival times. Timing updates are used when available. The regional view can also include neighbouring operators. STM publishes bus GPS and scheduled métro service.</p>
+<label>Position source <select id="source"><option value="estimate">Trip estimates · visible area</option><option value="gps">STM bus positions · downloads full fleet</option></select></label><p>Both modes work without an API key. Estimated mode requests only this map area. Bus positions use the full STM fleet from <a href="https://transittracker.ca/">Transit Tracker</a> and display the buses in view. Select a bus for its reported time when supplied.</p></details>
+<main><div id="map" aria-label="Interactive Montréal transit map"></div><section id="board" hidden aria-labelledby="busTitle"><button id="closeBoard" aria-label="Close departures">×</button><h2 id="busTitle">Bus departures</h2><p id="busDetail"></p><button id="locate">Use my location</button><p id="stopName" role="status"></p><ul id="times"></ul></section></main><footer><span id="status" role="status">Opening map…</span> <span id="tileWarning"></span> <span id="stopWarning" role="status"></span><br>Green · bus &nbsp; Purple · rail &nbsp; Dashed · estimated &nbsp; Solid · reported bus &nbsp;|&nbsp; <a href="https://transitous.org/sources/">Transitous sources</a> · <a href="https://www.stm.info/en/about/developers">Société de transport de Montréal</a></footer>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const statusLine = byId('status');
+if (!window.L) statusLine.textContent = 'Map library unavailable. Check your internet connection and reload.';
+else startMap();
+
+function startMap() {
+  const centre = [45.5105, -73.5685];
+  const map = L.map('map',{maxBounds:[[45.22,-74.18],[45.85,-73.23]],minZoom:10,maxZoom:19}).setView(centre,15);
+  try {
+    const streets = L.maplibreGL({
+      style:'https://tiles.openfreemap.org/styles/liberty',
+      attribution:'<a href="https://openfreemap.org/">OpenFreeMap</a> · © OpenMapTiles · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+    }).addTo(map);
+    streets.getMaplibreMap().on('error',()=>byId('tileWarning').textContent='Some street map data could not load.');
+  } catch {
+    byId('tileWarning').textContent='Street map unavailable. Check your connection and browser WebGL support.';
+  }
+  const markers = new Map();
+  let timer, request, paused=false, source='estimate', failures=0, blockedUntil=0;
+  const period=10000;
+  function clearMarkers(){ for(const marker of markers.values()) marker.remove(); markers.clear(); }
+  function cancel(){ clearTimeout(timer); if(request) request.abort(); request=null; }
+  function schedule(delay){ clearTimeout(timer); if(!document.hidden && !paused) timer=setTimeout(refresh,delay); }
+  function reset(){ cancel(); clearMarkers(); if(!paused && !document.hidden) schedule(250); }
+  map.on('movestart zoomstart',cancel);
+  map.on('moveend resize',reset);
+  byId('home').onclick=()=>map.setView(centre,15);
+  byId('mode').onchange=reset;
+  byId('pause').onclick=()=>{
+    paused=!paused; byId('pause').textContent=paused?'Resume':'Pause';reset();
+    if(paused)statusLine.textContent='Paused';
+  };
+  byId('source').onchange=()=>{source=byId('source').value; failures=0; blockedUntil=0;reset();};
+  document.addEventListener('visibilitychange',reset);
+  let selected=null, origin=null, geoPoint=null, boardRequest, boardTimer, stopDot, locationAttempt=0;
+  const panel=byId('board');
+  const visibleStops=L.layerGroup().addTo(map);
+  let stopRequest,stopTimer;
+  const stopIcon=L.divIcon({className:'stop-sign',iconSize:[26,36],iconAnchor:[13,36],tooltipAnchor:[0,-35]});
+  function stopMarker(place,layer,priority){
+    const label=document.createElement('span');label.textContent='Stop · '+place.name;
+    const marker=L.marker([place.lat,place.lon],{icon:stopIcon,title:label.textContent,zIndexOffset:priority})
+      .addTo(layer).bindTooltip(label,{direction:'top'}).on('click',()=>openStop(place));
+    marker.getElement().setAttribute('aria-label','Upcoming buses at '+place.name);
+    return marker;
+  }
+  function openStop(place){
+    closeBoard();selected={place,estimate:true};panel.hidden=false;
+    byId('busTitle').textContent=place.name;byId('busDetail').textContent='Upcoming buses at this stop';
+    byId('locate').hidden=true;byId('times').replaceChildren();
+    stopDot=stopMarker(place,map,900);
+    loadBoard();
+  }
+  function cancelStops(){clearTimeout(stopTimer);stopRequest?.abort();stopRequest=null;}
+  function queueStops(){
+    cancelStops();visibleStops.clearLayers();byId('stopWarning').textContent='';
+    if(document.hidden||byId('mode').value==='rail')return;
+    if(map.getZoom()<15){byId('stopWarning').textContent='Zoom in to select a stop.';return;}
+    stopTimer=setTimeout(loadStops,220);
+  }
+  async function loadStops(){
+    const bounds=map.getBounds(),ctrl=new AbortController();stopRequest=ctrl;
+    const timeout=setTimeout(()=>ctrl.abort(),10000);
+    try{
+      const url=new URL('https://api.transitous.org/api/v6/map/stops');
+      url.search=new URLSearchParams({min:[bounds.getSouth(),bounds.getWest()].join(','),max:[bounds.getNorth(),bounds.getEast()].join(',')});
+      const res=await fetch(url,{signal:ctrl.signal});if(!res.ok)throw Error();
+      const stops=await res.json();if(stopRequest!==ctrl)return;
+      if(!Array.isArray(stops))throw Error();
+      const seen=new Set();
+      for(const place of stops){
+        if(!place.stopId||seen.has(place.stopId)||!Number.isFinite(place.lat)||!Number.isFinite(place.lon)||!bounds.contains([place.lat,place.lon]))continue;
+        if(place.modes?.length&&!place.modes.includes('BUS'))continue;
+        seen.add(place.stopId);stopMarker(place,visibleStops,-100);
+      }
+    }catch{if(stopRequest===ctrl)byId('stopWarning').textContent='Stop signs unavailable. Pan to retry.';}
+    finally{clearTimeout(timeout);if(stopRequest===ctrl)stopRequest=null;}
+  }
+  map.on('movestart zoomstart',cancelStops);map.on('moveend resize',queueStops);
+  byId('mode').addEventListener('change',queueStops);document.addEventListener('visibilitychange',queueStops);
+  queueStops();
+  function cancelBoard(){
+    clearTimeout(boardTimer);
+    if(boardRequest)boardRequest.abort();
+    boardRequest=null;
+  }
+  function closeBoard(){
+    locationAttempt++;cancelBoard();markers.get(selected?.id)?.getElement()?.classList.remove('on');
+    if(stopDot){stopDot.remove();stopDot=null;}
+    panel.hidden=true;selected=null;
+  }
+  byId('closeBoard').onclick=closeBoard;
+  document.addEventListener('keydown',e=>{if(e.key==='Escape' && !panel.hidden)closeBoard();});
+  byId('locate').onclick=()=>{
+    if(!navigator.geolocation){byId('locate').textContent='Location unavailable · using map centre';return;}
+    const attempt=++locationAttempt;
+    byId('locate').textContent='Locating…';
+    navigator.geolocation.getCurrentPosition(pos=>{
+      if(attempt!==locationAttempt||!selected)return;
+      geoPoint=L.latLng(pos.coords.latitude,pos.coords.longitude);origin=geoPoint;
+      byId('locate').textContent='Update my location';loadBoard();
+    },()=>{
+      if(attempt!==locationAttempt||!selected)return;
+      byId('locate').textContent='Location unavailable · try again';
+      origin=map.getCenter();geoPoint=null;loadBoard();
+    },{timeout:8000,maximumAge:60000});
+  };
+  function openBoard(row){
+    closeBoard();byId('locate').hidden=false;selected=row;origin=geoPoint||map.getCenter();panel.hidden=false;
+    markers.get(row.id)?.getElement()?.classList.add('on');
+    byId('busTitle').textContent='Bus '+row.label;
+    byId('busDetail').textContent=row.detail;
+    byId('locate').textContent=geoPoint?'Update my location':'Use my location';
+    byId('times').replaceChildren();loadBoard();
+  }
+  async function loadBoard(){
+    cancelBoard();if(!selected||document.hidden)return;
+    const ctrl=new AbortController();boardRequest=ctrl;
+    const timeout=setTimeout(()=>ctrl.abort(),12000);
+    const reference=geoPoint?'your location':'map centre';
+    const status=byId('stopName'),list=byId('times');status.textContent='Checking departures near '+reference+'…';
+    async function getTimes(params){
+      const url=new URL('https://api.transitous.org/api/v6/stoptimes');
+      url.search=new URLSearchParams({mode:'BUS',exactRadius:true,withAlerts:false,...params});
+      const r=await fetch(url,{signal:ctrl.signal,credentials:'omit'});
+      if(!r.ok)throw Error('Departures unavailable (HTTP '+r.status+').');
+      const data=await r.json();if(!Array.isArray(data.stopTimes))throw Error('Unexpected stop-time response.');
+      return data.stopTimes;
+    }
+    try{
+      let match;
+      if(selected.place){
+        match={place:selected.place};status.textContent='Checking departures…';
+      }else{
+        const nearby=await getTimes({center:[origin.lat.toFixed(4),origin.lng.toFixed(4)].join(','),radius:800,n:100});
+        if(boardRequest!==ctrl)return;
+        match=nearestBoardStop(nearby,selected,origin);
+        if(stopDot){stopDot.remove();stopDot=null;}
+        if(!match){list.replaceChildren();status.textContent='No matching upcoming departures within 800 m of '+reference+'.';return;}
+        stopDot=stopMarker(match.place,map,900);
+      }
+      const exact=await getTimes({stopId:match.place.stopId,radius:0,n:32});
+      if(boardRequest!==ctrl)return;
+      const departures=boardEvents(exact,selected).filter(x=>x.place.stopId===match.place.stopId).slice(0,5);
+      list.replaceChildren();
+      status.textContent=selected.place?'Next departures':match.place.name+' · '+Math.round(match.distance)+' m from '+reference;
+      if(!selected.place&&!selected.route)status.textContent+=' · All bus routes (vehicle route unavailable)';
+      if(!departures.length)status.textContent+=' · No upcoming times returned.';
+      for(const e of departures){
+        const when=new Date(e.place.departure||e.place.scheduledDeparture);
+        const min=Math.max(0,Math.ceil((when-Date.now())/60000));
+        const li=document.createElement('li'),dest=document.createElement('span'),meta=document.createElement('small'),eta=document.createElement('strong');
+        dest.textContent=[e.routeShortName,e.headsign||e.tripTo?.name].filter(Boolean).join(' · ');
+        meta.textContent=when.toLocaleTimeString('en-CA',{timeZone:'America/Toronto',hour:'2-digit',minute:'2-digit'})+' · '+(e.realTime?'Updated estimate':'Scheduled');
+        eta.textContent=min?min+' min':'Due';dest.append(meta);li.append(dest,eta);list.append(li);
+      }
+    }catch(e){
+      if(boardRequest===ctrl){list.replaceChildren();status.textContent=e.name==='AbortError'?'Departure request timed out.':e.message;}
+    }finally{
+      clearTimeout(timeout);
+      if(boardRequest===ctrl){boardRequest=null;if(!paused)boardTimer=setTimeout(loadBoard,30000);}
+    }
+  }
+  document.addEventListener('visibilitychange',()=>document.hidden?cancelBoard():loadBoard());
+  byId('pause').addEventListener('click',()=>paused?cancelBoard():loadBoard());
+  byId('source').addEventListener('change',closeBoard);
+  byId('mode').addEventListener('change',closeBoard);
+  function draw(rows,bounds){
+    const keep=new Set(), mode=byId('mode').value;
+    for(const row of rows){
+      if((mode!=='all' && row.kind!==mode)||!bounds.contains(row.point)||keep.has(row.id))continue;
+      keep.add(row.id);
+      let marker=markers.get(row.id);
+      if(!marker){
+        const label=document.createElement('span'); label.textContent=row.label;
+        const glyph=document.createElement('i');glyph.className='bus-face';glyph.setAttribute('aria-hidden','true');
+        const content=document.createElement('div');if(row.kind==='bus')content.append(glyph);content.append(label);content.style.display='contents';
+        const icon=L.divIcon({className:['pin',row.kind,row.estimate?'est':''].join(' '),html:content,iconSize:row.kind==='bus'?[Math.min(138,Math.max(50,row.label.length*8+34)),30]:[Math.min(100,Math.max(31,row.label.length*8+12)),24]});
+        marker=L.marker(row.point,{icon,title:row.label,alt:row.label}).addTo(map); markers.set(row.id,marker);
+        if(row.kind==='bus')marker.on('click',()=>openBoard(marker.vehicle));
+      }else marker.setLatLng(row.point);
+      marker.vehicle=row;
+      if(row.kind==='bus'){
+        if(selected?.id===row.id){selected=row;marker.getElement()?.classList.add('on');byId('busDetail').textContent=row.detail;}
+        continue;
+      }
+      const info=document.createElement('div');info.textContent=row.detail;
+      if(marker.getPopup())marker.setPopupContent(info);else marker.bindPopup(info);
+    }
+    for(const [id,marker] of markers)if(!keep.has(id)){marker.remove();markers.delete(id);}
+    return keep.size;
+  }
+  async function refresh(){
+    if(paused || document.hidden || request)return;
+    if(map.getZoom()<13){statusLine.textContent='Zoom in to load neighbourhood vehicles.';clearMarkers();return;}
+    if(Date.now()<blockedUntil){schedule(blockedUntil-Date.now());return;}
+    const bounds=map.getBounds(), controller=new AbortController();request=controller;
+    const started=Date.now(),timeout=setTimeout(()=>controller.abort(),9000);
+    let delay=period;
+    try{
+      const sw=[bounds.getSouth(),bounds.getWest()].map(x=>x.toFixed(6));
+      const ne=[bounds.getNorth(),bounds.getEast()].map(x=>x.toFixed(6));
+      const url=new URL(source==='gps'?'https://api.transittracker.ca/v2/agencies/stm/vehicles.geojson':'https://api.transitous.org/api/v6/map/trips');
+      const options={signal:controller.signal,credentials:'omit'};
+      if(source==='estimate'){
+        url.search=new URLSearchParams({min:sw.join(','),max:ne.join(','),zoom:String(Math.max(16,map.getZoom())),startTime:new Date(started-60000).toISOString(),endTime:new Date(started+60000).toISOString()});
+      }
+      const res=await fetch(url,options);
+      if(!res.ok){
+        if(res.status===429){
+          const h=res.headers.get('Retry-After');
+          const ms=h && !isNaN(Number(h))?Number(h)*1000:Date.parse(h)-Date.now();
+          blockedUntil=Date.now()+Math.max(60000,ms||0);
+        }
+        throw new Error(res.status===429?'Provider rate limit':res.status===401||res.status===403?'Provider denied this request':'Provider returned HTTP '+res.status);
+      }
+      const data=await res.json();if(request!==controller)return;
+      if(data.noCoverage || data.notice?.noCoverage)throw new Error('Provider reports no coverage in this area');
+      const now=Date.now();
+      const rows=source==='gps'?gpsRows(data,now,bounds):estimateRows(data,now);
+      const count=draw(rows,bounds); failures=0;
+      statusLine.textContent=count+' '+(source==='gps'?'reported bus positions':'estimated positions')+' in view · checked '+new Date().toLocaleTimeString()+' · every 10 s';
+    }catch(e){
+      if(request!==controller)return;
+      clearMarkers();delay=Math.min(120000,period*2**Math.min(++failures,4));
+      delay=Math.max(delay,blockedUntil-Date.now());
+      statusLine.textContent=(e.name==='AbortError'?'Request timed out':e instanceof TypeError?'Cannot reach provider. Check connection or browser access.':e.message)+' · retry in '+Math.ceil(delay/1000)+' s';
+    }finally{
+      clearTimeout(timeout);if(request===controller){request=null;schedule(Math.max(0,delay-(Date.now()-started)));}
+    }
+  }
+  schedule(0);
+}
+
+function boardEvents(events,row,now=Date.now()){
+  const normal=s=>String(s??'').trim().toLowerCase();
+  const route=normal(row.route);
+  return events.filter(e=>{
+    const t=Date.parse(e.place?.departure||e.place?.scheduledDeparture);
+    if(!e.place?.stopId||!(t>=now)||e.cancelled||e.tripCancelled||e.mode!=='BUS')return false;
+    if(!row.estimate && e.agencyName && !/montr[eé]al|\bstm\b/i.test(e.agencyName))return false;
+    return !route||[e.routeShortName,e.displayName].some(s=>normal(s)===route)||(row.estimate && e.tripId && e.tripId===row.id);
+  }).sort((a,b)=>Date.parse(a.place.departure||a.place.scheduledDeparture)-Date.parse(b.place.departure||b.place.scheduledDeparture));
+}
+function nearestBoardStop(events,row,origin){
+  let best=null;
+  for(const e of boardEvents(events,row)){
+    const p=e.place;if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon))continue;
+    const distance=origin.distanceTo([p.lat,p.lon]);
+    if(distance<=800 && (!best||best.distance>distance))best={place:p,distance};
+  }
+  return best;
+}
+
+function gpsRows(data,now,bounds){
+  const features=data.features ?? data.data?.features;
+  if(!Array.isArray(features))throw new Error('Unexpected Transit Tracker response');
+  const out=[];
+  for(const f of features){
+    if(f.geometry?.type!=='Point')continue;
+    const [lon,lat]=f.geometry.coordinates;
+    if(!Number.isFinite(lat)||!Number.isFinite(lon)||!bounds.contains([lat,lon]))continue;
+    const p=f.properties || {};
+    const raw=p.timestamp ?? p.position?.timestamp ?? p.vehicle?.timestamp;
+    const time=raw==null?NaN:/^\d+$/.test(String(raw))?Number(raw)*(Number(raw)<1e12?1000:1):Date.parse(raw);
+    if(Number.isFinite(time)&&(now-time>300000 || time-now>15000))continue;
+    const id=p.vehicleRef ?? p.vehicleId ?? p.vehicle?.id ?? f.id ?? p.id;
+    const label=String(p.routeShortName ?? p.route?.shortName ?? p.trip?.route?.shortName ?? id ?? 'Bus');
+    out.push({id:String(id ?? lon+','+lat),kind:'bus',point:[lat,lon],label,route:p.routeShortName??p.route?.shortName??p.trip?.route?.shortName,estimate:false,
+      detail:['STM bus · '+label,Number.isFinite(time)?'Position reported '+new Date(time).toLocaleTimeString():'Position time unavailable','Source: STM via Transit Tracker'].join('\n')});
+  }
+  return out;
+}
+
+// Decode MOTIS map geometry (Google polyline, precision 5).
+function decodeShape(encoded){
+  const points=[];let i=0,lat=0,lon=0;
+  function delta(){
+    let n=0,shift=0;
+    while(i<encoded.length && shift<32){
+      const b=encoded.charCodeAt(i++)-63;if(b<0 || b>63)break;
+      n+=(b&31)*2**shift;if(b<32)return n%2?-(n+1)/2:n/2;shift+=5;
+    }
+    throw new Error('Invalid shape');
+  }
+  try{while(i<encoded.length){lat+=delta();lon+=delta();points.push([lat/1e5,lon/1e5]);}}catch{return [];}
+  return points;
+}
+function alongShape(points,fraction){
+  if(points.length<2)return points[0];
+  const cos=Math.cos(points[0][0]*Math.PI/180),lengths=[];let total=0;
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i];total+=Math.hypot(b[0]-a[0],(b[1]-a[1])*cos);lengths.push(total);
+  }
+  const target=total*fraction;const i=lengths.findIndex(d=>d>=target);
+  if(i<0)return points.at(-1);
+  const previous=i?lengths[i-1]:0;const t=(target-previous)/(lengths[i]-previous||1);
+  return points[i].map((x,k)=>x+t*(points[i+1][k]-x));
+}
+function estimateRows(data,now){
+  if(!Array.isArray(data))throw new Error('Unexpected trip response');
+  const out=new Map();
+  for(const s of data){
+    const kind=s.mode==='BUS'?'bus':['SUBWAY','SUBURBAN','TRAM','REGIONAL_RAIL','REGIONAL_FAST_RAIL','LONG_DISTANCE','HIGHSPEED_RAIL','METRO','RAIL'].includes(s.mode)?'rail':null;
+    const dep=Date.parse(s.departure),arr=Date.parse(s.arrival);
+    if(!kind||!Number.isFinite(dep)||!Number.isFinite(arr)||arr<=dep)continue;
+    const moving=dep<=now && now<=arr;
+    if(!moving)continue;
+    const shape=decodeShape(s.polyline||'');
+    const points=shape.length>=2?shape:[[s.from?.lat,s.from?.lon],[s.to?.lat,s.to?.lon]];
+    if(!points.every(p=>p.every(Number.isFinite)))continue;
+    const point=alongShape(points,(now-dep)/(arr-dep));
+    for(const trip of s.trips||[]){
+      const label=String(trip.displayName || trip.routeShortName || s.mode);
+      out.set(trip.tripId,{id:trip.tripId,label,route:trip.routeShortName||trip.displayName,kind,point,estimate:true,detail:[label,s.from?.name+' → '+s.to?.name,s.realTime?'Estimate using updated stop times':'Schedule estimate'].join('\n')});
+    }
+  }
+  return out.values();
+}
+</script></body></html>
