@@ -40,6 +40,10 @@ A place where I just put code of stuff I made with AI
 ### Desktop & Extensions
 
 - [AudioDock](AudioDock/) — Windows C#/WPF app for batch-downloading YouTube audio as MP3 via yt-dlp and FFmpeg.
+- [Sillon](Sillon/) — macOS app + CLI (Rust) downloading YouTube audio in the best available quality, lossless remux, tags and cover. Needs yt-dlp and ffmpeg. [⬇ Download](https://github.com/antoinefortin/Aideas/raw/main/Sillon/Sillon.app.zip)
+- [Aiguillage](Aiguillage/) — macOS node-based audio patch bay: cable any app's sound to any output, no driver needed. [⬇ Download](https://github.com/antoinefortin/Aideas/raw/main/Aiguillage/Aiguillage.app.zip)
+- [Tack](Tack/) — DeskPins for macOS: pin any window on top of all the others (⌃⌥P). [⬇ Download](https://github.com/antoinefortin/Aideas/raw/main/Tack/Tack.app.zip)
+- [Sift](Sift/) — "Everything" for macOS: instant search over every file name on the Mac, ~2 ms per keystroke (⌃⌥F). [⬇ Download](https://github.com/antoinefortin/Aideas/raw/main/Sift/Sift.app.zip)
 - [Tabtone](tabtone/) — One-click Chrome tab audio recorder with local MP3 encoding and automatic filenames.
 - [Tabflow](tabflow/) — Per-tab equalizer, volume booster and local audio effects for Chrome.
 
